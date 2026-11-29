@@ -1,5 +1,7 @@
 # Проектная работа "Веб-ларек"
 
+https://github.com/prostlim-creator/weblarek
+
 Стек: HTML, SCSS, TS, Vite
 
 Структура проекта:
@@ -97,4 +99,82 @@ Presenter - презентер содержит основную логику п
 `on<T extends object>(event: EventName, callback: (data: T) => void): void` - подписка на событие, принимает название события и функцию обработчик.  
 `emit<T extends object>(event: string, data?: T): void` - инициализация события. При вызове события в метод передается название события и объект с данными, который будет использован как аргумент для вызова обработчика.  
 `trigger<T extends object>(event: string, context?: Partial<T>): (data: T) => void` - возвращает функцию, при вызове которой инициализируется требуемое в параметрах событие с передачей в него данных из второго параметра.
+
+## Данные
+
+### IProduct
+Описание товара в каталоге:
+`id: string`, `description: string`, `image: string`, `title: string`, `category: string`, `price: number | null`.
+
+### TPayment
+Тип способа оплаты. Допустимые значения: `card` и `cash`.
+
+### IBuyer
+Данные покупателя: `payment: TPayment | null`, `email: string`, `phone: string`, `address: string`.
+
+### IProductResponse
+Ответ сервера каталога: `total: number` и `items: IProduct[]`.
+
+### IOrder
+Данные заказа: поля покупателя, общая стоимость `total: number` и идентификаторы товаров `items: string[]`.
+
+### IOrderResponse
+Ответ сервера после оформления заказа: `id: string` и `total: number`.
+
+## Модели данных
+
+### Catalog
+Хранит массив товаров каталога и товар, выбранный для подробного просмотра.
+
+Конструктор не принимает параметров.
+
+Поля: `items: IProduct[]` — товары каталога; `selected: IProduct | null` — выбранный товар.
+
+Методы:
+- `setItems(items: IProduct[]): void` — сохраняет товары.
+- `getItems(): IProduct[]` — возвращает товары.
+- `getItem(id: string): IProduct | undefined` — возвращает товар по идентификатору.
+- `setSelected(item: IProduct | null): void` — сохраняет выбранный товар.
+- `getSelected(): IProduct | null` — возвращает выбранный товар.
+
+### Basket
+Хранит товары, выбранные покупателем.
+
+Конструктор не принимает параметров.
+
+Поле: `items: IProduct[]` — товары в корзине.
+
+Методы:
+- `getItems(): IProduct[]` — возвращает товары.
+- `addItem(item: IProduct): void` — добавляет товар без дубликатов.
+- `removeItem(item: IProduct): void` — удаляет товар.
+- `clear(): void` — очищает корзину.
+- `getTotal(): number` — возвращает стоимость товаров.
+- `getCount(): number` — возвращает количество товаров.
+- `contains(id: string): boolean` — проверяет наличие товара.
+
+### Buyer
+Хранит и валидирует данные покупателя.
+
+Конструктор не принимает параметров.
+
+Поле: `data: IBuyer` — данные способа оплаты, адреса, телефона и email.
+
+Методы:
+- `setData(data: Partial<IBuyer>): void` — частично обновляет данные.
+- `getData(): IBuyer` — возвращает копию данных.
+- `clear(): void` — очищает данные.
+- `setPayment(payment: TPayment): void`, `setAddress(address: string): void`, `setPhone(phone: string): void`, `setEmail(email: string): void` — сохраняют отдельные поля.
+- `validate(): BuyerValidationErrors` — возвращает текстовые ошибки пустых полей.
+
+## Слой коммуникации
+
+### LarekApi
+Связывает приложение с сервером через композицию интерфейса `IApi`.
+
+Конструктор: `constructor(api: IApi)` принимает объект для выполнения HTTP-запросов.
+
+Методы:
+- `getProducts(): Promise<IProductResponse>` выполняет GET `/product/` и возвращает каталог.
+- `createOrder(order: IOrder): Promise<IOrderResponse>` выполняет POST `/order/` и передает данные заказа.
 
