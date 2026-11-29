@@ -17,7 +17,7 @@ catalog.setItems(apiProducts.items);
 console.log('Массив товаров из каталога:', catalog.getItems());
 
 const firstProduct = catalog.getItems()[0];
-if (firstProduct) {
+if (firstProduct) { 
     catalog.setSelected(firstProduct);
     basket.addItem(firstProduct);
     basket.addItem(firstProduct);
