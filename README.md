@@ -161,10 +161,10 @@ Presenter - презентер содержит основную логику п
 Поле: `data: IBuyer` — данные способа оплаты, адреса, телефона и email.
 
 Методы:
-- `setData(data: Partial<IBuyer>): void` — частично обновляет данные.
+- `protected setData(data: Partial<IBuyer>): void` — вспомогательный метод для частичного обновления данных.
 - `getData(): IBuyer` — возвращает копию данных.
 - `clear(): void` — очищает данные.
-- `setPayment(payment: TPayment): void`, `setAddress(address: string): void`, `setPhone(phone: string): void`, `setEmail(email: string): void` — сохраняют отдельные поля.
+- `setPayment(payment: TPayment): void`, `setAddress(address: string): void`, `setPhone(phone: string): void`, `setEmail(email: string): void` — публичные методы для сохранения отдельных полей.
 - `validate(): BuyerValidationErrors` — возвращает текстовые ошибки пустых полей.
 
 ## Слой коммуникации
@@ -173,6 +173,8 @@ Presenter - презентер содержит основную логику п
 Связывает приложение с сервером через композицию интерфейса `IApi`.
 
 Конструктор: `constructor(api: IApi)` принимает объект для выполнения HTTP-запросов.
+
+Поле: `protected api: IApi` — хранит переданный HTTP-клиент, которому делегируются запросы.
 
 Методы:
 - `getProducts(): Promise<IProductResponse>` выполняет GET `/product/` и возвращает каталог.

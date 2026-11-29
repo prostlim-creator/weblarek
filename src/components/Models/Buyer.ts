@@ -1,6 +1,4 @@
-import { IBuyer, TPayment } from '../../types';
-
-export type BuyerValidationErrors = Partial<Record<keyof IBuyer, string>>;
+import { BuyerValidationErrors, IBuyer, TPayment } from '../../types';
 
 export class Buyer {
     protected data: IBuyer = {
@@ -10,7 +8,7 @@ export class Buyer {
         address: '',
     };
 
-    setData(data: Partial<IBuyer>): void {
+    protected setData(data: Partial<IBuyer>): void {
         this.data = { ...this.data, ...data };
     }
 

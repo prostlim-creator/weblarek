@@ -23,6 +23,8 @@ export interface IBuyer {
     address: string;
 }
 
+export type BuyerValidationErrors = Partial<Record<keyof IBuyer, string>>;
+
 export interface IProductResponse {
     total: number;
     items: IProduct[];
