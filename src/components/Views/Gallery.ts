@@ -1,11 +1,14 @@
 import { Component } from '../base/Component';
 
-export class Gallery extends Component<object> {
+type GalleryData = { cards: HTMLElement[] };
+
+export class Gallery extends Component<GalleryData> {
     constructor(container: HTMLElement) {
         super(container);
     }
 
-    setItems(cards: HTMLElement[]): void {
-        this.container.replaceChildren(...cards);
+    render(data: GalleryData): HTMLElement {
+        this.container.replaceChildren(...data.cards);
+        return super.render(data);
     }
 }

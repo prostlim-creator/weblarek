@@ -1,208 +1,164 @@
-# Проектная работа "Веб-ларёк"
+# Проектная работа «Веб-ларёк»
 
-Веб-приложение интернет-магазина товаров для веб-разработчиков.
-Пользователь просматривает каталог, открывает карточку товара, управляет корзиной
-и оформляет заказ в двухэтапной форме.
+Веб-приложение интернет-магазина товаров для веб-разработчиков. Пользователь
+просматривает каталог, открывает карточки товаров, управляет корзиной и оформляет
+заказ через двухэтапную форму.
 
-## Стек
+## Стек и запуск
 
-- HTML
-- SCSS
-- TypeScript
-- Vite
-
-## Запуск
-
-Требуется Node.js и npm.
+- HTML, SCSS, TypeScript, Vite
+- Требуется Node.js и npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Сборка и проверка типов:
+Для проверки типов и production-сборки:
 
 ```bash
 npm run build
 ```
 
-Готовый сайт появляется в каталоге `dist/`. API и CDN задаются переменной
-`VITE_API_ORIGIN` в файле `.env`.
+Собранный сайт появляется в `dist/`. Адрес API и CDN задаётся переменной
+`VITE_API_ORIGIN` в `.env`:
 
 ```env
 VITE_API_ORIGIN=https://larek.ffapi.ru
 ```
 
+При ошибке загрузки каталога приложение сообщает об ошибке в консоли и не
+подставляет демонстрационный каталог.
+
 ## Структура проекта
 
-- `index.html` — разметка страницы, модального окна и шаблонов элементов.
-- `src/main.ts` — точка входа; создаёт модели и представления и обрабатывает события.
-- `src/types/index.ts` — общие интерфейсы и типы TypeScript проекта.
-- `src/components/base/Component.ts` — базовый DOM-компонент.
-- `src/components/base/Api.ts` — базовый HTTP-клиент.
-- `src/components/base/Events.ts` — класс брокера событий.
-- `src/components/LarekApi.ts` — работа с API каталога и заказов через `IApi`.
-- `src/components/Models/` — модели данных: каталог, корзина и покупатель.
-- `src/components/Views/` — классы представления карточек, корзины, форм и модального окна.
-- `src/utils/constants.ts` — URL API/CDN и соответствия категорий.
-- `src/utils/data.ts` — резервные данные каталога.
-- `src/utils/utils.ts` — утилиты работы с DOM и шаблонами.
+- `index.html` — разметка страницы и шаблоны компонентов.
+- `src/main.ts` — презентер: создаёт модели и представления, связывает их
+  событиями и выполняет API-запросы.
+- `src/types/index.ts` — общие интерфейсы и типы.
+- `src/components/base/` — `Component`, HTTP-клиент `Api` и `EventEmitter`.
+- `src/components/Models/` — модели каталога, корзины и покупателя.
+- `src/components/Views/` — компоненты страницы, карточек, форм, корзины,
+  модального окна и подтверждения заказа.
+- `src/components/LarekApi.ts` — типизированный API каталога и заказов.
+- `src/utils/` — конфигурация API/CDN и утилиты работы с DOM.
 - `src/scss/` и `src/common.blocks/` — стили приложения.
 
-## Архитектура MVP
+## Архитектура MVP и событийный поток
 
-В приложении использован паттерн MVP:
+Модели, представления и презентер взаимодействуют через один экземпляр
+`EventEmitter`; View и Model не вызывают методы друг друга напрямую.
 
-- **Model** хранит данные и выполняет операции над ними:
-  `Catalog`, `Basket`, `Buyer`.
-- **View** создаёт и обновляет элементы интерфейса:
-  `Page`, `Gallery`, `CatalogCard`, `PreviewCard`, `BasketView`,
-  `OrderFormView`, `ContactsFormView`, `Modal`, `Success`.
-- **Presenter** находится в `src/main.ts`. Он связывает модели и представления,
-  обрабатывает действия пользователя и запускает запросы через `LarekApi`.
+- **Model** хранит состояние, предоставляет методы изменения/чтения и публикует
+  событие после изменения состояния.
+- **View** отображает переданные данные через `render(data)` и публикует события
+  о действиях пользователя.
+- **Presenter** в `src/main.ts` подписывается на события View и Model, вызывает
+  методы моделей и API, а затем передаёт актуальное состояние представлениям.
+  Именно события моделей служат источником обновления каталога, счётчика,
+  корзины и форм. После подписок презентер вызывает `basket.clear()` и
+  `buyer.clear()`: эти события заполняют представления начальным пустым состоянием.
 
-Взаимодействие реализовано обратными вызовами и передачей экземпляров классов;
-модели и представления не обращаются друг к другу напрямую.
+### События приложения
+
+| Событие | Источник и данные | Обработка презентером |
+| --- | --- | --- |
+| `catalog:changed` | Catalog: `{ items }` | Создать/обновить карточки и отрисовать каталог |
+| `catalog:selected` | Catalog: `{ item }` | Отобразить превью выбранного товара |
+| `basket:changed` | Basket: `{ items, total, count }` | Обновить счётчик, корзину и состояние превью |
+| `buyer:changed` | Buyer: `{ data, changed }` | Перерисовать затронутую форму с актуальной валидацией |
+| `view:open-basket` | Нажатие на корзину | Открыть компонент корзины |
+| `view:preview-product` | Нажатие на карточку: `{ item }` | Передать выбор модели каталога |
+| `view:toggle-basket-item` | Действие в превью: `{ item }` | Добавить/удалить товар и закрыть превью |
+| `view:remove-basket-item` | Удаление в корзине: `{ item }` | Удалить товар из модели корзины |
+| `view:open-order` | Переход к оформлению | Открыть первую форму |
+| `view:buyer-field-changed` | Поля формы покупателя | Изменить соответствующие поля Buyer |
+| `view:open-contacts` | Отправка доступной первой формы | Открыть форму контактов |
+| `view:submit-order` | Отправка доступной второй формы | Отправить заказ через API |
+| `view:close-modal` | Кнопка, фон, Escape или подтверждение заказа | Закрыть модальное окно |
+
+`EventEmitter` также поддерживает подписку на регулярное выражение и на все
+события (`onAll`), снятие отдельной подписки (`off`) и очистку подписок
+(`offAll`).
 
 ## Типы данных
 
 - `TPayment` — `'card' | 'cash'`.
-- `IProduct` — товар: `id: string`, `description: string`, `image: string`,
-  `title: string`, `category: string`, `price: number | null`.
-- `IProductResponse` — ответ каталога: `total: number`, `items: IProduct[]`.
-- `IBuyer` — данные покупателя: `payment: TPayment | null`, `email: string`,
-  `phone: string`, `address: string`.
-- `IOrder` — данные заказа: поля `IBuyer`, `total: number`, `items: string[]`.
-- `IOrderResponse` — ответ сервера: `id: string`, `total: number`.
-- `IApi` — интерфейс HTTP-клиента для типизированных методов `get` и `post`.
-- `BuyerValidationErrors` — частичный словарь текстовых ошибок валидации.
+- `IProduct` — товар с полями `id`, `description`, `image`, `title`, `category`
+  и `price: number | null`.
+- `IProductResponse` — ответ каталога: `total` и `items`.
+- `IBuyer` — покупатель: `payment`, `email`, `phone`, `address`.
+- `IOrder` — данные покупателя, `total` и идентификаторы `items`.
+- `IOrderResponse` — ответ сервера заказа: `id` и `total`.
+- `IApi` — интерфейс HTTP-клиента с типизированными методами `get` и `post`.
+- `BuyerValidationErrors` — словарь ошибок валидации полей покупателя.
 
 ## Модели
 
+Все модели получают `EventEmitter` в конструкторе.
+
 ### Catalog
 
-- Назначение: хранить каталог и выбранный товар.
-- Конструктор: параметров не принимает.
-- Поля: `items: IProduct[]`, `selected: IProduct | null`.
-- `setItems(items: IProduct[]): void` — сохраняет товары.
-- `getItems(): IProduct[]` — возвращает товары.
-- `getItem(id: string): IProduct | undefined` — ищет товар по идентификатору.
-- `setSelected(item: IProduct | null): void` — сохраняет выбранный товар.
-- `getSelected(): IProduct | null` — возвращает выбранный товар.
+- `setItems(items)` сохраняет каталог и публикует `catalog:changed`.
+- `getItems()`, `getItem(id)` возвращают список/товар.
+- `setSelected(item)` сохраняет выбор и публикует `catalog:selected`.
+- `getSelected()` возвращает выбранный товар.
 
 ### Basket
 
-- Назначение: хранить товары корзины и вычислять итог.
-- Конструктор: параметров не принимает.
-- Поле: `items: IProduct[]`.
-- `getItems(): IProduct[]` — возвращает товары.
-- `addItem(item: IProduct): void` — добавляет товар без дубликатов.
-- `removeItem(item: IProduct): void` — удаляет товар по идентификатору.
-- `clear(): void` — очищает корзину.
-- `getTotal(): number` — возвращает общую стоимость.
-- `getCount(): number` — возвращает количество товаров.
-- `contains(id: string): boolean` — проверяет наличие товара.
+- `getItems()`, `getCount()`, `getTotal()`, `contains(id)` возвращают состояние
+  и вычисляемые значения корзины.
+- `addItem(item)` добавляет доступный товар без дубликатов.
+- `removeItem(item)` удаляет товар, `clear()` очищает корзину.
+- Изменения публикуют `basket:changed` с товарами, суммой и количеством.
 
 ### Buyer
 
-- Назначение: хранить поля оформления и валидировать покупателя.
-- Конструктор: параметров не принимает.
-- Поле: `data: IBuyer`.
-- `getData(): IBuyer` — возвращает копию данных.
-- `clear(): void` — сбрасывает данные.
-- `setPayment(payment: TPayment): void` — сохраняет способ оплаты.
-- `setAddress(address: string): void` — сохраняет адрес.
-- `setPhone(phone: string): void` — сохраняет телефон.
-- `setEmail(email: string): void` — сохраняет email.
-- `validate(): BuyerValidationErrors` — проверяет все поля.
-- `validateOrder(): BuyerValidationErrors` — проверяет оплату и адрес.
-- `validateContacts(): BuyerValidationErrors` — проверяет email и телефон.
+- `getData()` возвращает копию данных, `clear()` сбрасывает покупателя.
+- `setPayment`, `setAddress`, `setEmail`, `setPhone` меняют соответствующие поля.
+- `validate()`, `validateOrder()` и `validateContacts()` возвращают ошибки для
+  всех полей, первого шага и контактов соответственно.
+- Изменения публикуют `buyer:changed` с копией данных и списком изменённых полей.
 
-## Представления и базовые классы
+## Представления
 
-### Component\<T>
+Все представления наследуются от `Component<T>`. Его `render(data)` обновляет
+компонент и возвращает корневой DOM-элемент; представления используют
+специализированные `render(data)` и сеттеры. Постоянные экземпляры страницы,
+модального окна, форм, превью, корзины и окна успеха создаются один раз и
+переиспользуются. Карточки каталога кешируются по идентификатору товара.
 
-- Назначение: базовый типизированный компонент для работы с корневым DOM-элементом.
-- Конструктор: `constructor(container: HTMLElement)`.
-- Поле: `protected readonly container: HTMLElement`.
-- `render(data?: Partial<T>): HTMLElement` — записывает данные и возвращает корень.
-- `protected setImage(element: HTMLImageElement, src: string, alt?: string): void`
-  — устанавливает адрес и альтернативный текст изображения.
-
-### Modal
-
-- Назначение: открывать, закрывать и очищать модальное окно.
-- Конструктор: `constructor(container: HTMLElement)`.
-- Поля: `closeButton: HTMLButtonElement`, `contentContainer: HTMLElement`.
-- `open(content: HTMLElement): void` — помещает контент и показывает окно.
-- `close(): void` — скрывает окно и очищает контент.
-- Закрытие выполняется кнопкой и щелчком по фоновой области.
-
-### CatalogCard и PreviewCard
-
-- Назначение: карточка каталога и подробное представление товара.
-- Конструкторы принимают корневой `HTMLElement` и callback действия.
-- Кэшируют заголовок, категорию, изображение, цену и управляющую кнопку.
-- `setData(item: IProduct, ...): void` — обновляет представление.
-- Карточка с `price === null` блокируется и показывает «Недоступно».
-
-### Page и Gallery
-
-- `Page` хранит кнопку корзины и счётчик, метод `setCounter(count: number): void`
-  обновляет количество товаров.
-- `Gallery` хранит корневой контейнер каталога и метод
-  `setItems(cards: HTMLElement[]): void` заменяет карточки.
-
-### BasketView
-
-- Назначение: отображать список корзины и итоговую стоимость.
-- Конструктор принимает контейнер, callback удаления товара и callback оформления.
-- `setData(items: IProduct[], total: number): void` обновляет список, итог,
-  состояние кнопки оформления и пустое состояние корзины.
-
-### OrderFormView и ContactsFormView
-
-- Назначение: двухэтапное оформление заказа.
-- Конструкторы принимают форму и callbacks изменения полей и отправки.
-- DOM-поля и кнопки кэшируются при создании.
-- Методы `setData(...): void` обновляют значения, ошибки и доступность кнопки.
-- Первая форма валидирует способ оплаты и адрес, вторая — email и телефон.
-
-### Success
-
-- Назначение: показать успешное завершение оплаты.
-- Функция `createSuccess(total: number, onClose: () => void): HTMLElement`
-  создаёт представление результата и callback закрытия.
+- `Component<T>` принимает корневой `HTMLElement`; `render(data?: Partial<T>)`
+  возвращает корень. `setImage(element, src, alt?)` устанавливает изображение.
+- `Page(container, events)` публикует открытие корзины и обновляет счётчик через
+  `render({ count })`. `Gallery(container)` отображает карточки через
+  `render({ cards })`.
+- Общий родитель `Card<T>` задаёт заголовок, категорию, изображение и цену.
+  `CatalogCard(container, events).render({ item })` и
+  `PreviewCard(container, events).render({ item, inBasket })` специализируют его
+  для каталога и превью. Товар без цены доступен для просмотра: покупка
+  невозможна, а в превью кнопка отключена и подписана «Недоступно».
+- `BasketCard(container, events).render({ item, index })` отображает строку
+  корзины и отправляет событие удаления. `BasketView(container, events)` через
+  `render({ items, total })` обновляет список, итоговую стоимость и доступность
+  оформления; `render()` возвращает уже обновлённый корневой элемент для модалки.
+- Общий родитель `Form<T>` реализует отправку и отображение ошибок.
+  `OrderFormView(container, events).render({ payment, address, errors })` и
+  `ContactsFormView(container, events).render({ email, phone, errors })`
+  отображают состояние двух шагов оформления; `render()` возвращает корень формы
+  без изменения состояния. Активный способ оплаты отмечается модификатором
+  `button_alt-active`.
+- `Modal(container, events)` предоставляет `open(content)` и `close()`; запросы
+  закрытия от пользователя публикуются как событие.
+- `Success(container, events).render({ total })` отображает подтверждение с
+  суммой из ответа сервера.
 
 ## API
 
-### Api
+`Api` реализует `IApi`: конструктор принимает базовый URL и настройки запроса;
+`get<T>(uri)` выполняет GET, `post<T>(uri, data, method?)` — POST либо указанный
+HTTP-метод. `LarekApi` предоставляет `getProducts()` для `/product/` и
+`createOrder(order)` для `/order/`.
 
-- Назначение: выполнять HTTP-запросы к серверу.
-- Конструктор: `constructor(baseUrl: string, options: RequestInit = {})`.
-- Поля: `baseUrl: string`, `protected options: RequestInit`.
-- `get<T extends object>(uri: string): Promise<T>` — GET-запрос.
-- `post<T extends object>(uri: string, data: object, method?: ApiPostMethods): Promise<T>`
-  — POST-запрос или указанный HTTP-метод.
-- `protected handleResponse<T>(response: Response): Promise<T>` — проверяет ответ.
-
-### LarekApi
-
-- Назначение: составлять типизированные запросы товара и заказа.
-- Конструктор: `constructor(api: IApi)`.
-- Поле: `protected api: IApi`.
-- `getProducts(): Promise<IProductResponse>` — GET `/product/`.
-- `createOrder(order: IOrder): Promise<IOrderResponse>` — POST `/order/`.
-
-## EventEmitter
-
-Класс реализует подписки и публикацию событий через паттерн «Наблюдатель».
-Конструктор параметров не принимает. Поле `_events` хранит подписчиков.
-Методы:
-
-- `on<T extends object>(event: EventName, callback: (data: T) => void): void`.
-- `off(event: EventName, callback: Subscriber): void`.
-- `emit<T extends object>(event: string, data?: T): void`.
-- `trigger<T extends object>(event: string, context?: Partial<T>): (data: T) => void`.
-- `onAll(callback: (event: EmitterEvent) => void): void`.
-- `offAll(): void`.
+`EventEmitter` предоставляет `on(event, callback)`, `off(event, callback)`,
+`emit(event, data?)`, `trigger(event, context?)`, `onAll(callback)` и `offAll()`.

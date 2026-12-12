@@ -1,4 +1,5 @@
 import { BuyerValidationErrors, IBuyer, TPayment } from '../../types';
+import { AppEvents, EventEmitter } from '../base/Events';
 
 export class Buyer {
     protected data: IBuyer = {
@@ -8,8 +9,15 @@ export class Buyer {
         address: '',
     };
 
+    constructor(protected events: EventEmitter) {}
+
     protected setData(data: Partial<IBuyer>): void {
+        const changed = Object.keys(data).filter(
+            (key) => this.data[key as keyof IBuyer] !== data[key as keyof IBuyer]
+        ) as (keyof IBuyer)[];
+        if (changed.length === 0) return;
         this.data = { ...this.data, ...data };
+        this.emitChanged(changed);
     }
 
     getData(): IBuyer {
@@ -23,9 +31,10 @@ export class Buyer {
             phone: '',
             address: '',
         };
+        this.emitChanged(['payment', 'email', 'phone', 'address']);
     }
 
-    setPayment(payment: TPayment): void {
+    setPayment(payment: TPayment | null): void {
         this.setData({ payment });
     }
 
@@ -39,6 +48,13 @@ export class Buyer {
 
     setAddress(address: string): void {
         this.setData({ address });
+    }
+
+    protected emitChanged(changed: (keyof IBuyer)[]): void {
+        this.events.emit(AppEvents.buyerChanged, {
+            data: this.getData(),
+            changed,
+        });
     }
 
     validate(): BuyerValidationErrors {

@@ -1,151 +1,179 @@
 import './scss/styles.scss';
 import { Api } from './components/base/Api';
+import { AppEvents, EventEmitter } from './components/base/Events';
 import { Basket } from './components/Models/Basket';
 import { Buyer } from './components/Models/Buyer';
 import { Catalog } from './components/Models/Catalog';
 import { LarekApi } from './components/LarekApi';
 import { BasketView } from './components/Views/Basket';
-import { createCatalogCard, createPreviewCard } from './components/Views/Card';
-import { ContactsFormView, createContactsForm, createOrderForm } from './components/Views/Forms';
+import { CatalogCard, createPreviewCard } from './components/Views/Card';
+import { ContactsFormView, createContactsForm, createOrderForm, OrderFormView } from './components/Views/Forms';
 import { Gallery } from './components/Views/Gallery';
 import { Modal } from './components/Views/Modal';
 import { Page } from './components/Views/Page';
-import { createSuccess } from './components/Views/Success';
-import { IProduct } from './types';
+import { createSuccess, Success } from './components/Views/Success';
+import { BuyerValidationErrors, IBuyer, IProduct, IProductResponse } from './types';
 import { API_URL } from './utils/constants';
-import { apiProducts } from './utils/data';
 import { cloneTemplate, ensureElement } from './utils/utils';
 
-const catalog = new Catalog();
-const basket = new Basket();
-const buyer = new Buyer();
+const events = new EventEmitter();
+const catalog = new Catalog(events);
+const basket = new Basket(events);
+const buyer = new Buyer(events);
 const larekApi = new LarekApi(new Api(API_URL));
 
-let activeContactsView: ContactsFormView | null = null;
-
-const page = new Page(document.body, openBasket);
+const page = new Page(ensureElement('.header'), events);
 const gallery = new Gallery(ensureElement('.gallery'));
-const modal = new Modal(ensureElement('#modal-container'));
+const modal = new Modal(ensureElement('#modal-container'), events);
+const basketView = new BasketView(cloneTemplate<HTMLElement>('#basket'), events);
+const orderForm: OrderFormView = createOrderForm(events);
+const contactsForm: ContactsFormView = createContactsForm(events);
+const previewCard = createPreviewCard(events);
+const success: Success = createSuccess(events);
+const catalogCards = new Map<string, CatalogCard>();
+let activeModal: 'basket' | 'preview' | 'order' | 'contacts' | 'success' | null = null;
 
-function refreshGallery(): void {
-    const cards = catalog.getItems().map((item) =>
-        createCatalogCard(item, openPreview)
-    );
-    gallery.setItems(cards);
+function renderOrderForm(): void {
+    orderForm.render({
+        payment: buyer.getData().payment,
+        address: buyer.getData().address,
+        errors: buyer.validateOrder(),
+    });
 }
 
-function refreshBasketCounter(): void {
-    page.setCounter(basket.getCount());
-}
-
-function openPreview(item: IProduct): void {
-    catalog.setSelected(item);
-    modal.open(createPreviewCard(item, basket.contains(item.id), (selectedItem) => {
-        if (basket.contains(selectedItem.id)) {
-            basket.removeItem(selectedItem);
-        } else if (selectedItem.price !== null) {
-            basket.addItem(selectedItem);
-        }
-        refreshBasketCounter();
-        modal.close();
-    }));
+function renderContactsForm(errors: BuyerValidationErrors | string = buyer.validateContacts()): void {
+    const data = buyer.getData();
+    contactsForm.render({ email: data.email, phone: data.phone, errors });
 }
 
 function openBasket(): void {
-    const basketContainer = cloneTemplate<HTMLElement>('#basket');
-    const basketView = new BasketView(
-        basketContainer,
-        (item) => {
-            basket.removeItem(item);
-            refreshBasketCounter();
-            openBasket();
-        },
-        openOrder
-    );
-    basketView.setData(basket.getItems(), basket.getTotal());
-    modal.open(basketContainer);
+    activeModal = 'basket';
+    modal.open(basketView.render());
 }
 
 function openOrder(): void {
     if (basket.getCount() === 0) return;
-
-    const orderForm = createOrderForm(
-        (data) => {
-            if (data.payment) buyer.setPayment(data.payment);
-            if (data.address !== undefined) buyer.setAddress(data.address);
-            const buyerData = buyer.getData();
-            orderForm.view.setData(
-                buyerData.payment,
-                buyerData.address,
-                buyer.validateOrder()
-            );
-        },
-        openContacts
-    );
-    const buyerData = buyer.getData();
-    orderForm.view.setData(buyerData.payment, buyerData.address, buyer.validateOrder());
-    modal.open(orderForm.container);
+    activeModal = 'order';
+    modal.open(orderForm.render());
 }
 
 function openContacts(): void {
-    const contactsForm = createContactsForm(
-        (data) => {
-            if (data.email !== undefined) buyer.setEmail(data.email);
-            if (data.phone !== undefined) buyer.setPhone(data.phone);
-            const buyerData = buyer.getData();
-            contactsForm.view.setData(
-                buyerData.email,
-                buyerData.phone,
-                buyer.validateContacts()
-            );
-        },
-        submitOrder
-    );
-    activeContactsView = contactsForm.view;
-    const buyerData = buyer.getData();
-    contactsForm.view.setData(buyerData.email, buyerData.phone, buyer.validateContacts());
-    modal.open(contactsForm.container);
+    activeModal = 'contacts';
+    modal.open(contactsForm.render());
 }
 
 async function submitOrder(): Promise<void> {
-    const orderErrors = buyer.validateOrder();
-    const contactErrors = buyer.validateContacts();
-    if (Object.keys(orderErrors).length > 0 || Object.keys(contactErrors).length > 0) {
-        activeContactsView?.setServerError(
-            Object.values({ ...orderErrors, ...contactErrors }).join('; ')
-        );
-        return;
-    }
-    const total = basket.getTotal();
     const buyerData = buyer.getData();
-    if (!buyerData.payment) return;
 
     try {
-        await larekApi.createOrder({
+        if (!buyerData.payment) {
+            throw new Error('Нельзя оформить заказ без способа оплаты');
+        }
+        const response = await larekApi.createOrder({
             ...buyerData,
             payment: buyerData.payment,
-            total,
+            total: basket.getTotal(),
             items: basket.getItems().map((item) => item.id),
         });
         basket.clear();
         buyer.clear();
-        refreshBasketCounter();
-        modal.open(createSuccess(total, () => modal.close()));
+        activeModal = 'success';
+        modal.open(success.render({ total: response.total }));
     } catch (error) {
         console.error('Не удалось оформить заказ:', error);
-        activeContactsView?.setServerError('Не удалось оформить заказ');
+        renderContactsForm('Не удалось оформить заказ');
     }
 }
 
-larekApi.getProducts()
-    .then((response) => {
-        catalog.setItems(response.items);
-        refreshGallery();
-    })
-    .catch((error) => {
-        console.warn('Не удалось получить каталог с сервера, используются данные заглушки:', error);
-        catalog.setItems(apiProducts.items);
-        refreshGallery();
+events.on<{ items: IProduct[] }>(AppEvents.catalogChanged, ({ items }) => {
+    const ids = new Set(items.map(({ id }) => id));
+    catalogCards.forEach((_, id) => {
+        if (!ids.has(id)) catalogCards.delete(id);
     });
+    const cards = items.map((item) => {
+        let card = catalogCards.get(item.id);
+        if (!card) {
+            card = new CatalogCard(
+                cloneTemplate<HTMLButtonElement>('#card-catalog'),
+                events
+            );
+            catalogCards.set(item.id, card);
+        }
+        return card.render({ item });
+    });
+    gallery.render({ cards });
+});
 
-refreshBasketCounter();
+events.on<{ item: IProduct | null }>(AppEvents.catalogSelected, () => {
+    const selected = catalog.getSelected();
+    if (!selected) return;
+    activeModal = 'preview';
+    modal.open(previewCard.render({
+        item: selected,
+        inBasket: basket.contains(selected.id),
+    }));
+});
+
+events.on<{ count: number; items: IProduct[]; total: number }>(
+    AppEvents.basketChanged,
+    ({ count, items, total }) => {
+        page.render({ count });
+        basketView.render({ items, total });
+        if (activeModal === 'preview') {
+            const selected = catalog.getSelected();
+            if (selected) previewCard.render({ item: selected, inBasket: basket.contains(selected.id) });
+        }
+    }
+);
+
+events.on<Partial<IBuyer>>(AppEvents.buyerFieldChanged, (data) => {
+    if ('payment' in data) buyer.setPayment(data.payment ?? null);
+    if (data.address !== undefined) buyer.setAddress(data.address);
+    if (data.email !== undefined) buyer.setEmail(data.email);
+    if (data.phone !== undefined) buyer.setPhone(data.phone);
+});
+
+events.on<{ data: IBuyer; changed: (keyof IBuyer)[] }>(
+    AppEvents.buyerChanged,
+    ({ changed }) => {
+        if (changed.some((key) => key === 'payment' || key === 'address')) renderOrderForm();
+        if (changed.some((key) => key === 'email' || key === 'phone')) renderContactsForm();
+    }
+);
+
+events.on<{ item: IProduct }>(AppEvents.previewProduct, ({ item }) => {
+    catalog.setSelected(item);
+});
+
+events.on<{ item: IProduct }>(AppEvents.toggleBasketItem, ({ item }) => {
+    if (basket.contains(item.id)) basket.removeItem(item);
+    else if (item.price !== null) basket.addItem(item);
+    modal.close();
+    activeModal = null;
+});
+
+events.on<{ item: IProduct }>(AppEvents.removeBasketItem, ({ item }) => {
+    basket.removeItem(item);
+});
+
+events.on<object>(AppEvents.openBasket, openBasket);
+events.on<object>(AppEvents.openOrder, openOrder);
+events.on<object>(AppEvents.openContacts, openContacts);
+events.on<object>(AppEvents.submitOrder, () => {
+    void submitOrder();
+});
+events.on<object>(AppEvents.closeModal, () => {
+    modal.close();
+    activeModal = null;
+});
+
+basket.clear();
+buyer.clear();
+
+larekApi.getProducts()
+    .then((response: IProductResponse) => {
+        catalog.setItems(response.items);
+    })
+    .catch((error: unknown) => {
+        console.error('Не удалось загрузить каталог с сервера:', error);
+    });

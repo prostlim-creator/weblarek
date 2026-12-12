@@ -1,36 +1,68 @@
 import { IProduct } from '../../types';
 import { cloneTemplate } from '../../utils/utils';
+import { AppEvents, EventEmitter } from '../base/Events';
 import { Component } from '../base/Component';
+import { Card } from './Card';
 
-export class BasketView extends Component<IProduct[]> {
-    protected list: HTMLElement;
-    protected total: HTMLElement;
-    protected orderButton: HTMLButtonElement;
+type BasketCardData = { item: IProduct; index: number };
 
-    constructor(
-        container: HTMLElement,
-        protected onRemove: (item: IProduct) => void,
-        protected onOrder: () => void
-    ) {
+export class BasketCard extends Card<BasketCardData> {
+    protected indexElement: HTMLElement;
+    protected removeButton: HTMLButtonElement;
+    protected item!: IProduct;
+
+    constructor(container: HTMLElement, protected events: EventEmitter) {
         super(container);
-        this.list = container.querySelector('.basket__list') as HTMLElement;
-        this.total = container.querySelector('.basket__price') as HTMLElement;
-        this.orderButton = container.querySelector('.basket__button') as HTMLButtonElement;
-        this.orderButton.addEventListener('click', () => this.onOrder());
+        this.indexElement = container.querySelector('.basket__item-index') as HTMLElement;
+        this.removeButton = container.querySelector('.basket__item-delete') as HTMLButtonElement;
+        this.removeButton.addEventListener('click', () => {
+            this.events.emit(AppEvents.removeBasketItem, { item: this.item });
+        });
     }
 
-    setData(items: IProduct[], total: number): void {
-        this.list.replaceChildren();
-        items.forEach((item, index) => {
-            const row = cloneTemplate<HTMLLIElement>('#card-basket');
-            row.querySelector('.basket__item-index')!.textContent = String(index + 1);
-            row.querySelector('.card__title')!.textContent = item.title;
-            row.querySelector('.card__price')!.textContent = `${item.price ?? 0} синапсов`;
-            const removeButton = row.querySelector('.basket__item-delete') as HTMLButtonElement;
-            removeButton.addEventListener('click', () => this.onRemove(item));
-            this.list.append(row);
+    render(data: BasketCardData): HTMLElement {
+        this.item = data.item;
+        this.indexElement.textContent = String(data.index + 1);
+        this.setProduct(data.item);
+        return super.render(data);
+    }
+}
+
+type BasketData = { items: IProduct[]; total: number };
+
+export class BasketView extends Component<BasketData> {
+    protected list: HTMLElement;
+    protected totalElement: HTMLElement;
+    protected orderButton: HTMLButtonElement;
+    protected cards = new Map<string, BasketCard>();
+
+    constructor(container: HTMLElement, protected events: EventEmitter) {
+        super(container);
+        this.list = container.querySelector('.basket__list') as HTMLElement;
+        this.totalElement = container.querySelector('.basket__price') as HTMLElement;
+        this.orderButton = container.querySelector('.basket__button') as HTMLButtonElement;
+        this.orderButton.addEventListener('click', () => {
+            this.events.emit(AppEvents.openOrder, {});
         });
-        this.total.textContent = `${total} синапсов`;
-        this.orderButton.disabled = items.length === 0;
+    }
+
+    render(data?: BasketData): HTMLElement {
+        if (!data) return super.render();
+        const ids = new Set(data.items.map(({ id }) => id));
+        this.cards.forEach((_, id) => {
+            if (!ids.has(id)) this.cards.delete(id);
+        });
+        const rows = data.items.map((item, index) => {
+            let card = this.cards.get(item.id);
+            if (!card) {
+                card = new BasketCard(cloneTemplate<HTMLLIElement>('#card-basket'), this.events);
+                this.cards.set(item.id, card);
+            }
+            return card.render({ item, index });
+        });
+        this.list.replaceChildren(...rows);
+        this.totalElement.textContent = `${data.total} синапсов`;
+        this.orderButton.disabled = data.items.length === 0;
+        return super.render(data);
     }
 }
