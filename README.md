@@ -1,182 +1,208 @@
-# Проектная работа "Веб-ларек"
+# Проектная работа "Веб-ларёк"
 
-https://github.com/prostlim-creator/weblarek
+Веб-приложение интернет-магазина товаров для веб-разработчиков.
+Пользователь просматривает каталог, открывает карточку товара, управляет корзиной
+и оформляет заказ в двухэтапной форме.
 
-Стек: HTML, SCSS, TS, Vite
+## Стек
 
-Структура проекта:
-- src/ — исходные файлы проекта
-- src/components/ — папка с JS компонентами
-- src/components/base/ — папка с базовым кодом
+- HTML
+- SCSS
+- TypeScript
+- Vite
 
-Важные файлы:
-- index.html — HTML-файл главной страницы
-- src/types/index.ts — файл с типами
-- src/main.ts — точка входа приложения
-- src/scss/styles.scss — корневой файл стилей
-- src/utils/constants.ts — файл с константами
-- src/utils/utils.ts — файл с утилитами
+## Запуск
 
-## Установка и запуск
-Для установки и запуска проекта необходимо выполнить команды
+Требуется Node.js и npm.
 
-```
+```bash
 npm install
 npm run dev
 ```
 
-или
+Сборка и проверка типов:
 
-```
-yarn
-yarn dev
-```
-## Сборка
-
-```
+```bash
 npm run build
 ```
 
-или
+Готовый сайт появляется в каталоге `dist/`. API и CDN задаются переменной
+`VITE_API_ORIGIN` в файле `.env`.
 
+```env
+VITE_API_ORIGIN=https://larek.ffapi.ru
 ```
-yarn build
-```
-# Интернет-магазин «Web-Larёk»
-«Web-Larёk» — это интернет-магазин с товарами для веб-разработчиков, где пользователи могут просматривать товары, добавлять их в корзину и оформлять заказы. Сайт предоставляет удобный интерфейс с модальными окнами для просмотра деталей товаров, управления корзиной и выбора способа оплаты, обеспечивая полный цикл покупки с отправкой заказов на сервер.
 
-## Архитектура приложения
+## Структура проекта
 
-Код приложения разделен на слои согласно парадигме MVP (Model-View-Presenter), которая обеспечивает четкое разделение ответственности между классами слоев Model и View. Каждый слой несет свой смысл и ответственность:
+- `index.html` — разметка страницы, модального окна и шаблонов элементов.
+- `src/main.ts` — точка входа; создаёт модели и представления и обрабатывает события.
+- `src/types/index.ts` — общие интерфейсы и типы TypeScript проекта.
+- `src/components/base/Component.ts` — базовый DOM-компонент.
+- `src/components/base/Api.ts` — базовый HTTP-клиент.
+- `src/components/base/Events.ts` — класс брокера событий.
+- `src/components/LarekApi.ts` — работа с API каталога и заказов через `IApi`.
+- `src/components/Models/` — модели данных: каталог, корзина и покупатель.
+- `src/components/Views/` — классы представления карточек, корзины, форм и модального окна.
+- `src/utils/constants.ts` — URL API/CDN и соответствия категорий.
+- `src/utils/data.ts` — резервные данные каталога.
+- `src/utils/utils.ts` — утилиты работы с DOM и шаблонами.
+- `src/scss/` и `src/common.blocks/` — стили приложения.
 
-Model - слой данных, отвечает за хранение и изменение данных.  
-View - слой представления, отвечает за отображение данных на странице.  
-Presenter - презентер содержит основную логику приложения и  отвечает за связь представления и данных.
+## Архитектура MVP
 
-Взаимодействие между классами обеспечивается использованием событийно-ориентированного подхода. Модели и Представления генерируют события при изменении данных или взаимодействии пользователя с приложением, а Презентер обрабатывает эти события используя методы как Моделей, так и Представлений.
+В приложении использован паттерн MVP:
 
-### Базовый код
+- **Model** хранит данные и выполняет операции над ними:
+  `Catalog`, `Basket`, `Buyer`.
+- **View** создаёт и обновляет элементы интерфейса:
+  `Page`, `Gallery`, `CatalogCard`, `PreviewCard`, `BasketView`,
+  `OrderFormView`, `ContactsFormView`, `Modal`, `Success`.
+- **Presenter** находится в `src/main.ts`. Он связывает модели и представления,
+  обрабатывает действия пользователя и запускает запросы через `LarekApi`.
 
-#### Класс Component
-Является базовым классом для всех компонентов интерфейса.
-Класс является дженериком и принимает в переменной `T` тип данных, которые могут быть переданы в метод `render` для отображения.
+Взаимодействие реализовано обратными вызовами и передачей экземпляров классов;
+модели и представления не обращаются друг к другу напрямую.
 
-Конструктор:  
-`constructor(container: HTMLElement)` - принимает ссылку на DOM элемент за отображение, которого он отвечает.
+## Типы данных
 
-Поля класса:  
-`container: HTMLElement` - поле для хранения корневого DOM элемента компонента.
+- `TPayment` — `'card' | 'cash'`.
+- `IProduct` — товар: `id: string`, `description: string`, `image: string`,
+  `title: string`, `category: string`, `price: number | null`.
+- `IProductResponse` — ответ каталога: `total: number`, `items: IProduct[]`.
+- `IBuyer` — данные покупателя: `payment: TPayment | null`, `email: string`,
+  `phone: string`, `address: string`.
+- `IOrder` — данные заказа: поля `IBuyer`, `total: number`, `items: string[]`.
+- `IOrderResponse` — ответ сервера: `id: string`, `total: number`.
+- `IApi` — интерфейс HTTP-клиента для типизированных методов `get` и `post`.
+- `BuyerValidationErrors` — частичный словарь текстовых ошибок валидации.
 
-Методы класса:  
-`render(data?: Partial<T>): HTMLElement` - Главный метод класса. Он принимает данные, которые необходимо отобразить в интерфейсе, записывает эти данные в поля класса и возвращает ссылку на DOM-элемент. Предполагается, что в классах, которые будут наследоваться от `Component` будут реализованы сеттеры для полей с данными, которые будут вызываться в момент вызова `render` и записывать данные в необходимые DOM элементы.  
-`setImage(element: HTMLImageElement, src: string, alt?: string): void` - утилитарный метод для модификации DOM-элементов `<img>`
-
-
-#### Класс Api
-Содержит в себе базовую логику отправки запросов.
-
-Конструктор:  
-`constructor(baseUrl: string, options: RequestInit = {})` - В конструктор передается базовый адрес сервера и опциональный объект с заголовками запросов.
-
-Поля класса:  
-`baseUrl: string` - базовый адрес сервера  
-`options: RequestInit` - объект с заголовками, которые будут использованы для запросов.
-
-Методы:  
-`get(uri: string): Promise<object>` - выполняет GET запрос на переданный в параметрах ендпоинт и возвращает промис с объектом, которым ответил сервер  
-`post(uri: string, data: object, method: ApiPostMethods = 'POST'): Promise<object>` - принимает объект с данными, которые будут переданы в JSON в теле запроса, и отправляет эти данные на ендпоинт переданный как параметр при вызове метода. По умолчанию выполняется `POST` запрос, но метод запроса может быть переопределен заданием третьего параметра при вызове.  
-`handleResponse(response: Response): Promise<object>` - защищенный метод проверяющий ответ сервера на корректность и возвращающий объект с данными полученный от сервера или отклоненный промис, в случае некорректных данных.
-
-#### Класс EventEmitter
-Брокер событий реализует паттерн "Наблюдатель", позволяющий отправлять события и подписываться на события, происходящие в системе. Класс используется для связи слоя данных и представления.
-
-Конструктор класса не принимает параметров.
-
-Поля класса:  
-`_events: Map<string | RegExp, Set<Function>>)` -  хранит коллекцию подписок на события. Ключи коллекции - названия событий или регулярное выражение, значения - коллекция функций обработчиков, которые будут вызваны при срабатывании события.
-
-Методы класса:  
-`on<T extends object>(event: EventName, callback: (data: T) => void): void` - подписка на событие, принимает название события и функцию обработчик.  
-`emit<T extends object>(event: string, data?: T): void` - инициализация события. При вызове события в метод передается название события и объект с данными, который будет использован как аргумент для вызова обработчика.  
-`trigger<T extends object>(event: string, context?: Partial<T>): (data: T) => void` - возвращает функцию, при вызове которой инициализируется требуемое в параметрах событие с передачей в него данных из второго параметра.
-
-## Данные
-
-### IProduct
-Описание товара в каталоге:
-`id: string`, `description: string`, `image: string`, `title: string`, `category: string`, `price: number | null`.
-
-### TPayment
-Тип способа оплаты. Допустимые значения: `card` и `cash`.
-
-### IBuyer
-Данные покупателя: `payment: TPayment | null`, `email: string`, `phone: string`, `address: string`.
-
-### IProductResponse
-Ответ сервера каталога: `total: number` и `items: IProduct[]`.
-
-### IOrder
-Данные заказа: поля покупателя, общая стоимость `total: number` и идентификаторы товаров `items: string[]`.
-
-### IOrderResponse
-Ответ сервера после оформления заказа: `id: string` и `total: number`.
-
-## Модели данных
+## Модели
 
 ### Catalog
-Хранит массив товаров каталога и товар, выбранный для подробного просмотра.
 
-Конструктор не принимает параметров.
-
-Поля: `items: IProduct[]` — товары каталога; `selected: IProduct | null` — выбранный товар.
-
-Методы:
+- Назначение: хранить каталог и выбранный товар.
+- Конструктор: параметров не принимает.
+- Поля: `items: IProduct[]`, `selected: IProduct | null`.
 - `setItems(items: IProduct[]): void` — сохраняет товары.
 - `getItems(): IProduct[]` — возвращает товары.
-- `getItem(id: string): IProduct | undefined` — возвращает товар по идентификатору.
+- `getItem(id: string): IProduct | undefined` — ищет товар по идентификатору.
 - `setSelected(item: IProduct | null): void` — сохраняет выбранный товар.
 - `getSelected(): IProduct | null` — возвращает выбранный товар.
 
 ### Basket
-Хранит товары, выбранные покупателем.
 
-Конструктор не принимает параметров.
-
-Поле: `items: IProduct[]` — товары в корзине.
-
-Методы:
+- Назначение: хранить товары корзины и вычислять итог.
+- Конструктор: параметров не принимает.
+- Поле: `items: IProduct[]`.
 - `getItems(): IProduct[]` — возвращает товары.
 - `addItem(item: IProduct): void` — добавляет товар без дубликатов.
-- `removeItem(item: IProduct): void` — удаляет товар.
+- `removeItem(item: IProduct): void` — удаляет товар по идентификатору.
 - `clear(): void` — очищает корзину.
-- `getTotal(): number` — возвращает стоимость товаров.
+- `getTotal(): number` — возвращает общую стоимость.
 - `getCount(): number` — возвращает количество товаров.
 - `contains(id: string): boolean` — проверяет наличие товара.
 
 ### Buyer
-Хранит и валидирует данные покупателя.
 
-Конструктор не принимает параметров.
-
-Поле: `data: IBuyer` — данные способа оплаты, адреса, телефона и email.
-
-Методы:
-- `protected setData(data: Partial<IBuyer>): void` — вспомогательный метод для частичного обновления данных.
+- Назначение: хранить поля оформления и валидировать покупателя.
+- Конструктор: параметров не принимает.
+- Поле: `data: IBuyer`.
 - `getData(): IBuyer` — возвращает копию данных.
-- `clear(): void` — очищает данные.
-- `setPayment(payment: TPayment): void`, `setAddress(address: string): void`, `setPhone(phone: string): void`, `setEmail(email: string): void` — публичные методы для сохранения отдельных полей.
-- `validate(): BuyerValidationErrors` — возвращает текстовые ошибки пустых полей.
+- `clear(): void` — сбрасывает данные.
+- `setPayment(payment: TPayment): void` — сохраняет способ оплаты.
+- `setAddress(address: string): void` — сохраняет адрес.
+- `setPhone(phone: string): void` — сохраняет телефон.
+- `setEmail(email: string): void` — сохраняет email.
+- `validate(): BuyerValidationErrors` — проверяет все поля.
+- `validateOrder(): BuyerValidationErrors` — проверяет оплату и адрес.
+- `validateContacts(): BuyerValidationErrors` — проверяет email и телефон.
 
-## Слой коммуникации
+## Представления и базовые классы
+
+### Component\<T>
+
+- Назначение: базовый типизированный компонент для работы с корневым DOM-элементом.
+- Конструктор: `constructor(container: HTMLElement)`.
+- Поле: `protected readonly container: HTMLElement`.
+- `render(data?: Partial<T>): HTMLElement` — записывает данные и возвращает корень.
+- `protected setImage(element: HTMLImageElement, src: string, alt?: string): void`
+  — устанавливает адрес и альтернативный текст изображения.
+
+### Modal
+
+- Назначение: открывать, закрывать и очищать модальное окно.
+- Конструктор: `constructor(container: HTMLElement)`.
+- Поля: `closeButton: HTMLButtonElement`, `contentContainer: HTMLElement`.
+- `open(content: HTMLElement): void` — помещает контент и показывает окно.
+- `close(): void` — скрывает окно и очищает контент.
+- Закрытие выполняется кнопкой и щелчком по фоновой области.
+
+### CatalogCard и PreviewCard
+
+- Назначение: карточка каталога и подробное представление товара.
+- Конструкторы принимают корневой `HTMLElement` и callback действия.
+- Кэшируют заголовок, категорию, изображение, цену и управляющую кнопку.
+- `setData(item: IProduct, ...): void` — обновляет представление.
+- Карточка с `price === null` блокируется и показывает «Недоступно».
+
+### Page и Gallery
+
+- `Page` хранит кнопку корзины и счётчик, метод `setCounter(count: number): void`
+  обновляет количество товаров.
+- `Gallery` хранит корневой контейнер каталога и метод
+  `setItems(cards: HTMLElement[]): void` заменяет карточки.
+
+### BasketView
+
+- Назначение: отображать список корзины и итоговую стоимость.
+- Конструктор принимает контейнер, callback удаления товара и callback оформления.
+- `setData(items: IProduct[], total: number): void` обновляет список, итог,
+  состояние кнопки оформления и пустое состояние корзины.
+
+### OrderFormView и ContactsFormView
+
+- Назначение: двухэтапное оформление заказа.
+- Конструкторы принимают форму и callbacks изменения полей и отправки.
+- DOM-поля и кнопки кэшируются при создании.
+- Методы `setData(...): void` обновляют значения, ошибки и доступность кнопки.
+- Первая форма валидирует способ оплаты и адрес, вторая — email и телефон.
+
+### Success
+
+- Назначение: показать успешное завершение оплаты.
+- Функция `createSuccess(total: number, onClose: () => void): HTMLElement`
+  создаёт представление результата и callback закрытия.
+
+## API
+
+### Api
+
+- Назначение: выполнять HTTP-запросы к серверу.
+- Конструктор: `constructor(baseUrl: string, options: RequestInit = {})`.
+- Поля: `baseUrl: string`, `protected options: RequestInit`.
+- `get<T extends object>(uri: string): Promise<T>` — GET-запрос.
+- `post<T extends object>(uri: string, data: object, method?: ApiPostMethods): Promise<T>`
+  — POST-запрос или указанный HTTP-метод.
+- `protected handleResponse<T>(response: Response): Promise<T>` — проверяет ответ.
 
 ### LarekApi
-Связывает приложение с сервером через композицию интерфейса `IApi`.
 
-Конструктор: `constructor(api: IApi)` принимает объект для выполнения HTTP-запросов.
+- Назначение: составлять типизированные запросы товара и заказа.
+- Конструктор: `constructor(api: IApi)`.
+- Поле: `protected api: IApi`.
+- `getProducts(): Promise<IProductResponse>` — GET `/product/`.
+- `createOrder(order: IOrder): Promise<IOrderResponse>` — POST `/order/`.
 
-Поле: `protected api: IApi` — хранит переданный HTTP-клиент, которому делегируются запросы.
+## EventEmitter
 
+Класс реализует подписки и публикацию событий через паттерн «Наблюдатель».
+Конструктор параметров не принимает. Поле `_events` хранит подписчиков.
 Методы:
-- `getProducts(): Promise<IProductResponse>` выполняет GET `/product/` и возвращает каталог.
-- `createOrder(order: IOrder): Promise<IOrderResponse>` выполняет POST `/order/` и передает данные заказа.
 
+- `on<T extends object>(event: EventName, callback: (data: T) => void): void`.
+- `off(event: EventName, callback: Subscriber): void`.
+- `emit<T extends object>(event: string, data?: T): void`.
+- `trigger<T extends object>(event: string, context?: Partial<T>): (data: T) => void`.
+- `onAll(callback: (event: EmitterEvent) => void): void`.
+- `offAll(): void`.
