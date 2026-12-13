@@ -23,11 +23,11 @@ export abstract class Form<T extends FormViewData> extends Component<T> {
         });
     }
 
-    setErrors(errors: string): void {
+    set errors(errors: string) {
         this.errorContainerElement.textContent = errors;
     }
 
-    setValid(isValid: boolean): void {
+    set isValid(isValid: boolean) {
         this.submitButtonElement.disabled = !isValid;
     }
 }

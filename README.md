@@ -53,8 +53,9 @@ VITE_API_ORIGIN=https://larek.ffapi.ru
 
 - **Model** хранит состояние, предоставляет методы изменения/чтения и публикует
   событие после изменения состояния.
-- **View** обновляет DOM типизированными сеттерами, предоставляет корневой
-  элемент через `render()` и публикует события о действиях пользователя.
+- **View** обновляет DOM типизированными аксессорами `set`, применяемыми через
+  `render(data)`, предоставляет корневой элемент и публикует события о действиях
+  пользователя.
 - **Presenter** в `src/main.ts` подписывается на события View и Model, вызывает
   методы моделей и API, а затем передаёт актуальное состояние представлениям.
   Именно события моделей служат источником обновления каталога, счётчика,
@@ -146,53 +147,53 @@ VITE_API_ORIGIN=https://larek.ffapi.ru
 
 ## Представления
 
-Представления наследуются от `Component<T>`. `T` описывает значения,
-устанавливаемые типизированными методами представления. Эти методы сразу
-обновляют DOM; унаследованный `render()` вызывается без данных, чтобы получить
-корневой элемент. Постоянные экземпляры страницы, модального окна, форм, превью,
-корзины и окна успеха создаются один раз и переиспользуются.
+Представления наследуются от `Component<T>`. `T` описывает свойства,
+соответствующие аксессорам `set` представления. `render(data)` применяет
+переданные свойства через `Object.assign`, поэтому для каждого ключа вызывается
+одноимённый сеттер и обновляется DOM; метод возвращает корневой элемент.
+Постоянные экземпляры страницы, модального окна, форм, превью, корзины и окна
+успеха создаются один раз и переиспользуются.
 
 - `Component<T>` — абстрактный базовый класс. Защищённый конструктор
   `constructor(container: HTMLElement)` сохраняет корневой элемент в
   `container: HTMLElement`. Унаследованный
-  `render(data?: Partial<T>): HTMLElement` возвращает корень; представления
-  обновляют отображаемое состояние своими сеттерами, не передавая данные в
-  `render`. `setImage(element: HTMLImageElement, src: string, alt?: string): void`
-  — защищённый метод для установки изображения.
+  `render(data?: Partial<T>): HTMLElement` применяет данные и возвращает корень.
+  `setImage(element: HTMLImageElement, src: string, alt?: string): void` —
+  защищённый метод для установки изображения.
 - `Page extends Component<{ count: number }>`:
   `constructor(container: HTMLElement, events: IEvents)`;
   защищённые поля `counterElement: HTMLElement`,
   `basketButtonElement: HTMLButtonElement`, `events: IEvents`.
-  `setCount(count: number): void` обновляет счётчик; нажатие на кнопку корзины
-  публикует `view:open-basket` с `{}`.
+  Аксессор `set count(count: number)` обновляет счётчик; нажатие на кнопку
+  корзины публикует `view:open-basket` с `{}`.
 - `Gallery extends Component<{ cards: HTMLElement[] }>`:
-  `constructor(container: HTMLElement)`; `setCards(cards: HTMLElement[]): void`
+  `constructor(container: HTMLElement)`; аксессор `set cards(cards: HTMLElement[])`
   заменяет содержимое корня переданными карточками.
 - `Card<T>` — абстрактный общий родитель карточек с защищённым
   `constructor(container: HTMLElement)`. Защищённые поля
-  `titleElement: HTMLElement`, `priceElement: HTMLElement`;
-  `setTitle(title: string): void` и `setPrice(price: string): void` обновляют
-  общие для всех карточек значения.
+  `titleElement: HTMLElement`, `priceElement: HTMLElement`; аксессоры
+  `set title(title: string)` и `set price(price: string)` обновляют общие для
+  всех карточек значения.
 - `CatalogCard` в `CatalogCard.ts` расширяет
   `Card<{ title: string; price: string; category: string; categoryClass: string; imageSrc: string; imageAlt: string }>`:
   `constructor(container: HTMLElement, onClick: () => void)`;
   защищённые поля `categoryElement: HTMLElement`,
-  `imageElement: HTMLImageElement`. `setCategory(category: string,
-  categoryClass: string): void` и `setImageSource(src: string, alt: string): void`
-  обновляют категорию и изображение. Презентер передаёт callback, замкнутый на
-  конкретный товар; карточка публикует выбор через этот callback и не хранит
-  товар.
+  `imageElement: HTMLImageElement`. Аксессоры
+  `set category(category: string)`, `set categoryClass(categoryClass: string)`,
+  `set imageSrc(imageSrc: string)` и `set imageAlt(imageAlt: string)` обновляют
+  категорию и изображение. Презентер передаёт callback, замкнутый на конкретный
+  товар; карточка публикует выбор через этот callback и не хранит товар.
 - `PreviewCard` в `PreviewCard.ts` расширяет
   `Card<{ title: string; price: string; category: string; categoryClass: string; imageSrc: string; imageAlt: string; description: string; actionButtonText: string; actionButtonDisabled: boolean }>`:
   `constructor(container: HTMLElement, events: IEvents)`;
   защищённые поля `events: IEvents`, `categoryElement: HTMLElement`,
   `imageElement: HTMLImageElement`, `descriptionElement: HTMLElement`,
-  `actionButtonElement: HTMLButtonElement`. Сеттеры
-  `setCategory(category: string, categoryClass: string): void`,
-  `setImageSource(src: string, alt: string): void`,
-  `setDescription(description: string): void`,
-  `setActionButtonText(text: string): void` и
-  `setActionButtonDisabled(disabled: boolean): void` только обновляют DOM.
+  `actionButtonElement: HTMLButtonElement`. Аксессоры
+  `set category(category: string)`, `set categoryClass(categoryClass: string)`,
+  `set imageSrc(imageSrc: string)`, `set imageAlt(imageAlt: string)`,
+  `set description(description: string)`,
+  `set actionButtonText(actionButtonText: string)` и
+  `set actionButtonDisabled(actionButtonDisabled: boolean)` обновляют DOM.
   Нажатие на кнопку публикует `view:toggle-basket-item` без товара; презентер
   читает выбор из Catalog и вычисляет текст и доступность кнопки.
   `createPreviewCard(events: IEvents): PreviewCard` создаёт карточку из шаблона.
@@ -200,53 +201,55 @@ VITE_API_ORIGIN=https://larek.ffapi.ru
   `Card<{ title: string; price: string; index: number }>`:
   `constructor(container: HTMLElement, onRemove: () => void)`;
   защищённые поля `indexElement: HTMLElement`,
-  `removeButtonElement: HTMLButtonElement`; `setIndex(index: number): void`
+  `removeButtonElement: HTMLButtonElement`; аксессор `set index(index: number)`
   обновляет номер строки. Презентер передаёт callback удаления для конкретного
   товара; карточка товар не хранит.
 - `BasketView extends Component<{ items: HTMLElement[]; total: number; orderButtonDisabled: boolean }>`:
   `constructor(container: HTMLElement, events: IEvents)`;
   защищённые поля `events: IEvents`, `listElement: HTMLElement`,
   `totalElement: HTMLElement`, `orderButtonElement: HTMLButtonElement`.
-  `setItems(items: HTMLElement[]): void` вставляет готовые строки через
-  `replaceChildren`; `setTotal(total: number): void` обновляет сумму;
-  `setOrderButtonDisabled(disabled: boolean): void` задаёт доступность оформления.
+  Аксессоры `set items(items: HTMLElement[])`, `set total(total: number)` и
+  `set orderButtonDisabled(orderButtonDisabled: boolean)` обновляют список,
+  сумму и доступность оформления.
   Презентер создаёт строки и передаёт готовый массив DOM-элементов. Нажатие на
   оформление публикует `view:open-order` с `{}`.
 - Абстрактный `Form<T>` в `Form.ts` расширяет `Component<T>` и принимает
   `constructor(container: HTMLFormElement, events: IEvents, submitEvent: string)`.
   Защищённые поля: `formElement: HTMLFormElement`,
   `submitButtonElement: HTMLButtonElement`,
-  `errorContainerElement: HTMLElement`. Публичные
-  `setErrors(errors: string): void` и `setValid(isValid: boolean): void`
-  отображают готовый текст ошибок и включают кнопку только при валидных данных;
-  отправка публикует заданное событие только для доступной кнопки. Ошибка
-  запроса отображается отдельно и не изменяет результат валидации.
+  `errorContainerElement: HTMLElement`. Аксессоры `set errors(errors: string)` и
+  `set isValid(isValid: boolean)` отображают ошибки и включают кнопку только
+  при валидных данных; отправка публикует заданное событие только для доступной
+  кнопки. Ошибка запроса отображается отдельно и не изменяет результат
+  валидации.
 - `OrderFormView` в `OrderFormView.ts` расширяет
   `Form<{ payment: TPayment | null; address: string; errors: string; isValid: boolean }>`:
   `constructor(container: HTMLFormElement, events: IEvents)`.
   Защищённые поля `addressInput: HTMLInputElement`,
   `cardButtonElement: HTMLButtonElement`, `cashButtonElement: HTMLButtonElement`.
-  `setAddress(address: string): void` и `setPayment(payment: TPayment | null): void`
+  Аксессоры `set address(address: string)` и `set payment(payment: TPayment | null)`
   обновляют поля первого шага. Фабрика
   `createOrderForm(events: IEvents): OrderFormView`.
 - `ContactsFormView` в `ContactsFormView.ts` расширяет
   `Form<{ email: string; phone: string; errors: string; isValid: boolean }>`:
   `constructor(container: HTMLFormElement, events: IEvents)`.
   Защищённые поля `emailInput: HTMLInputElement`, `phoneInput: HTMLInputElement`;
-  `setEmail(email: string): void` и `setPhone(phone: string): void` обновляют
+  аксессоры `set email(email: string)` и `set phone(phone: string)` обновляют
   контакты. Фабрика `createContactsForm(events: IEvents): ContactsFormView`.
   Поля формы публикуют `view:buyer-field-changed` с соответствующим значением.
 - `Modal extends Component<{ content: HTMLElement }>`:
   `constructor(container: HTMLElement, events: IEvents)`;
   защищённые поля `events: IEvents`, `closeButtonElement: HTMLButtonElement`,
-  `contentContainerElement: HTMLElement`. `setContent(content: HTMLElement): void`
-  обновляет содержимое; `open(content: HTMLElement): void` устанавливает его и
-  открывает окно; `close(): void` очищает содержимое и закрывает окно. Закрытие
-  кнопкой, фоном или Escape публикует `view:close-modal` с `{}`.
+  `contentContainerElement: HTMLElement`. Аксессор
+  `set content(content: HTMLElement)` обновляет содержимое; `open(content: HTMLElement): void`
+  устанавливает его через `render({ content })` и открывает окно;
+  `close(): void` очищает содержимое и закрывает окно. Слушатель Escape
+  подключён только пока окно открыто; закрытие кнопкой, фоном или Escape
+  публикует `view:close-modal` с `{}`.
 - `Success extends Component<{ total: number }>`:
   `constructor(container: HTMLElement, events: IEvents)`;
   защищённые поля `events: IEvents`, `descriptionElement: HTMLElement`,
-  `closeButtonElement: HTMLButtonElement`. `setTotal(total: number): void`
+  `closeButtonElement: HTMLButtonElement`. Аксессор `set total(total: number)`
   показывает сумму заказа; нажатие на закрытие публикует `view:close-modal` с
   `{}`. Фабрика `createSuccess(events: IEvents): Success`.
 

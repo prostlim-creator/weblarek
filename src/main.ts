@@ -42,13 +42,15 @@ function setProductCardData(
     card: CatalogCard | ReturnType<typeof createPreviewCard>,
     item: IProduct
 ): void {
-    card.setTitle(item.title);
-    card.setPrice(getPriceText(item.price));
-    card.setCategory(
-        item.category,
-        categoryMap[item.category as keyof typeof categoryMap] ?? 'card__category_other'
-    );
-    card.setImageSource(`${CDN_URL}${item.image}`, item.title);
+    card.render({
+        title: item.title,
+        price: getPriceText(item.price),
+        category: item.category,
+        categoryClass:
+            categoryMap[item.category as keyof typeof categoryMap] ?? 'card__category_other',
+        imageSrc: `${CDN_URL}${item.image}`,
+        imageAlt: item.title,
+    });
 }
 
 function selectValidationErrors(
@@ -66,21 +68,25 @@ function selectValidationErrors(
 function renderOrderForm(errors: BuyerValidationErrors): void {
     const data = buyer.getData();
     const formErrors = selectValidationErrors(errors, ['payment', 'address']);
-    orderForm.setAddress(data.address);
-    orderForm.setPayment(data.payment);
-    orderForm.setErrors(Object.values(formErrors).join('; '));
-    orderForm.setValid(Object.keys(formErrors).length === 0);
+    orderForm.render({
+        address: data.address,
+        payment: data.payment,
+        errors: Object.values(formErrors).join('; '),
+        isValid: Object.keys(formErrors).length === 0,
+    });
 }
 
 function renderContactsForm(errors: BuyerValidationErrors, requestError?: string): void {
     const data = buyer.getData();
     const formErrors = selectValidationErrors(errors, ['email', 'phone']);
-    contactsForm.setEmail(data.email);
-    contactsForm.setPhone(data.phone);
-    contactsForm.setErrors(
-        [requestError, Object.values(formErrors).join('; ')].filter(Boolean).join('; ')
-    );
-    contactsForm.setValid(Object.keys(formErrors).length === 0);
+    contactsForm.render({
+        email: data.email,
+        phone: data.phone,
+        errors: [requestError, Object.values(formErrors).join('; ')]
+            .filter(Boolean)
+            .join('; '),
+        isValid: Object.keys(formErrors).length === 0,
+    });
 }
 
 function openBasket(): void {
@@ -107,8 +113,7 @@ async function submitOrder(): Promise<void> {
         });
         basket.clear();
         buyer.clear();
-        success.setTotal(response.total);
-        modal.open(success.render());
+        modal.open(success.render({ total: response.total }));
     } catch (error) {
         console.error('Не удалось оформить заказ:', error);
         renderContactsForm(buyer.validate(), 'Не удалось оформить заказ');
@@ -125,21 +130,20 @@ events.on<object>(AppEvents.catalogChanged, () => {
         setProductCardData(card, item);
         return card.render();
     });
-    gallery.setCards(cards);
+    gallery.render({ cards });
 });
 
 events.on<object>(AppEvents.catalogSelected, () => {
     const selected = catalog.getSelected();
     if (!selected) return;
     setProductCardData(previewCard, selected);
-    previewCard.setDescription(selected.description);
-    previewCard.setActionButtonText(
-        selected.price === null
+    modal.open(previewCard.render({
+        description: selected.description,
+        actionButtonText: selected.price === null
             ? 'Недоступно'
-            : basket.contains(selected.id) ? 'Удалить из корзины' : 'В корзину'
-    );
-    previewCard.setActionButtonDisabled(selected.price === null);
-    modal.open(previewCard.render());
+            : basket.contains(selected.id) ? 'Удалить из корзины' : 'В корзину',
+        actionButtonDisabled: selected.price === null,
+    }));
 });
 
 events.on<object>(AppEvents.basketChanged, () => {
@@ -150,16 +154,19 @@ events.on<object>(AppEvents.basketChanged, () => {
             cloneTemplate<HTMLLIElement>('#card-basket'),
             () => events.emit(AppEvents.removeBasketItem, { item })
         );
-        card.setTitle(item.title);
-        card.setPrice(getPriceText(item.price));
-        card.setIndex(index);
-        return card.render();
+        return card.render({
+            title: item.title,
+            price: getPriceText(item.price),
+            index,
+        });
     });
 
-    page.setCount(count);
-    basketView.setItems(rows);
-    basketView.setTotal(basket.getTotal());
-    basketView.setOrderButtonDisabled(count === 0);
+    page.render({ count });
+    basketView.render({
+        items: rows,
+        total: basket.getTotal(),
+        orderButtonDisabled: count === 0,
+    });
 });
 
 events.on<Partial<IBuyer>>(AppEvents.buyerFieldChanged, (data) => {

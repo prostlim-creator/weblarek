@@ -21,12 +21,19 @@ export class CatalogCard extends Card<CatalogCardData> {
         this.container.addEventListener('click', onClick);
     }
 
-    setCategory(category: string, categoryClass: string): void {
+    set category(category: string) {
         this.categoryElement.textContent = category;
+    }
+
+    set categoryClass(categoryClass: string) {
         this.categoryElement.className = `card__category ${categoryClass}`;
     }
 
-    setImageSource(src: string, alt: string): void {
-        this.setImage(this.imageElement, src, alt);
+    set imageSrc(src: string) {
+        this.setImage(this.imageElement, src);
+    }
+
+    set imageAlt(alt: string) {
+        this.imageElement.alt = alt;
     }
 }

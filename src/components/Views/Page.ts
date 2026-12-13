@@ -18,7 +18,7 @@ export class Page extends Component<PageData> {
         });
     }
 
-    setCount(count: number): void {
+    set count(count: number) {
         this.counterElement.textContent = String(count);
     }
 }

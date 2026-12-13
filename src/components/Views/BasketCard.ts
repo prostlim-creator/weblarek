@@ -18,7 +18,7 @@ export class BasketCard extends Card<BasketCardData> {
         this.removeButtonElement.addEventListener('click', onRemove);
     }
 
-    setIndex(index: number): void {
+    set index(index: number) {
         this.indexElement.textContent = String(index + 1);
     }
 }

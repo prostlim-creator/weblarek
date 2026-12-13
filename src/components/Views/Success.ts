@@ -19,7 +19,7 @@ export class Success extends Component<SuccessData> {
         });
     }
 
-    setTotal(total: number): void {
+    set total(total: number) {
         this.descriptionElement.textContent = `Списано ${total} синапсов`;
     }
 }

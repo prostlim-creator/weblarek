@@ -26,11 +26,11 @@ export class ContactsFormView extends Form<ContactsFormViewData> {
         });
     }
 
-    setEmail(email: string): void {
+    set email(email: string) {
         if (this.emailInput.value !== email) this.emailInput.value = email;
     }
 
-    setPhone(phone: string): void {
+    set phone(phone: string) {
         if (this.phoneInput.value !== phone) this.phoneInput.value = phone;
     }
 }

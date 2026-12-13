@@ -24,15 +24,15 @@ export class BasketView extends Component<BasketViewData> {
         });
     }
 
-    setItems(items: HTMLElement[]): void {
+    set items(items: HTMLElement[]) {
         this.listElement.replaceChildren(...items);
     }
 
-    setTotal(total: number): void {
+    set total(total: number) {
         this.totalElement.textContent = `${total} синапсов`;
     }
 
-    setOrderButtonDisabled(disabled: boolean): void {
+    set orderButtonDisabled(disabled: boolean) {
         this.orderButtonElement.disabled = disabled;
     }
 }

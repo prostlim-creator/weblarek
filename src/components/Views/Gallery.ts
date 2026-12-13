@@ -7,7 +7,7 @@ export class Gallery extends Component<GalleryData> {
         super(container);
     }
 
-    setCards(cards: HTMLElement[]): void {
+    set cards(cards: HTMLElement[]) {
         this.container.replaceChildren(...cards);
     }
 }

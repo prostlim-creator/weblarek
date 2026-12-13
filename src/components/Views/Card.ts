@@ -16,11 +16,11 @@ export abstract class Card<T extends CardData> extends Component<T> {
         this.priceElement = ensureElement('.card__price', container);
     }
 
-    setTitle(title: string): void {
+    set title(title: string) {
         this.titleElement.textContent = title;
     }
 
-    setPrice(price: string): void {
+    set price(price: string) {
         this.priceElement.textContent = price;
     }
 }

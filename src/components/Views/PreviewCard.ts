@@ -32,24 +32,31 @@ export class PreviewCard extends Card<PreviewCardData> {
         });
     }
 
-    setCategory(category: string, categoryClass: string): void {
+    set category(category: string) {
         this.categoryElement.textContent = category;
+    }
+
+    set categoryClass(categoryClass: string) {
         this.categoryElement.className = `card__category ${categoryClass}`;
     }
 
-    setImageSource(src: string, alt: string): void {
-        this.setImage(this.imageElement, src, alt);
+    set imageSrc(src: string) {
+        this.setImage(this.imageElement, src);
     }
 
-    setDescription(description: string): void {
+    set imageAlt(alt: string) {
+        this.imageElement.alt = alt;
+    }
+
+    set description(description: string) {
         this.descriptionElement.textContent = description;
     }
 
-    setActionButtonText(text: string): void {
+    set actionButtonText(text: string) {
         this.actionButtonElement.textContent = text;
     }
 
-    setActionButtonDisabled(disabled: boolean): void {
+    set actionButtonDisabled(disabled: boolean) {
         this.actionButtonElement.disabled = disabled;
     }
 }

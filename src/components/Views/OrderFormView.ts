@@ -32,11 +32,11 @@ export class OrderFormView extends Form<OrderFormViewData> {
         });
     }
 
-    setAddress(address: string): void {
+    set address(address: string) {
         if (this.addressInput.value !== address) this.addressInput.value = address;
     }
 
-    setPayment(payment: TPayment | null): void {
+    set payment(payment: TPayment | null) {
         this.cardButtonElement.classList.toggle('button_alt-active', payment === 'card');
         this.cashButtonElement.classList.toggle('button_alt-active', payment === 'cash');
     }

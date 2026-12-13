@@ -8,6 +8,11 @@ type ModalData = { content: HTMLElement };
 export class Modal extends Component<ModalData> {
     protected closeButtonElement: HTMLButtonElement;
     protected contentContainerElement: HTMLElement;
+    protected handleKeydown = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape' && this.container.classList.contains('modal_active')) {
+            this.events.emit(AppEvents.closeModal, {});
+        }
+    };
 
     constructor(container: HTMLElement, protected events: IEvents) {
         super(container);
@@ -19,26 +24,21 @@ export class Modal extends Component<ModalData> {
         container.addEventListener('click', (event) => {
             if (event.target === container) this.events.emit(AppEvents.closeModal, {});
         });
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && container.classList.contains('modal_active')) {
-                this.events.emit(AppEvents.closeModal, {});
-            }
-        });
     }
 
-    setContent(content: HTMLElement): void {
+    set content(content: HTMLElement) {
         this.contentContainerElement.replaceChildren(content);
     }
 
     open(content: HTMLElement): void {
-        this.setContent(content);
+        this.render({ content });
         this.container.classList.add('modal_active');
-        document.body.style.overflow = 'hidden';
+        document.addEventListener('keydown', this.handleKeydown);
     }
 
     close(): void {
         this.container.classList.remove('modal_active');
         this.contentContainerElement.replaceChildren();
-        document.body.style.overflow = '';
+        document.removeEventListener('keydown', this.handleKeydown);
     }
 }
