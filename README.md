@@ -252,14 +252,33 @@ VITE_API_ORIGIN=https://larek.ffapi.ru
 
 ## API
 
-`Api` реализует `IApi`: конструктор принимает базовый URL и настройки запроса;
-`get<T>(uri)` выполняет GET, `post<T>(uri, data, method?)` — POST либо указанный
-HTTP-метод. `LarekApi` предоставляет `getProducts()` для `/product/` и
-`createOrder(order)` для `/order/`.
-
-`IEvents` описывает `on<T extends object>(event: string | RegExp,
-callback: (data: T) => void): void`, `emit<T extends object>(event: string,
-data?: T): void` и `trigger<T extends object>(event: string, context?: Partial<T>):
-(data: T) => void`. `EventEmitter` также предоставляет `off(event: string |
-RegExp, callback: Function): void`, `onAll(callback: (event: { eventName:
-string; data: unknown }) => void): void` и `offAll(): void`.
+- `Api` — базовый HTTP-клиент, структурно реализующий `IApi`.
+  - `constructor(baseUrl: string, options: RequestInit = {})`.
+  - Поля: `readonly baseUrl: string`; защищённое `options: RequestInit`.
+  - `get<T extends object>(uri: string): Promise<T>` отправляет GET-запрос.
+  - `post<T extends object>(uri: string, data: object, method: ApiPostMethods = 'POST'): Promise<T>`
+    отправляет запрос с JSON-телом. `ApiPostMethods` — `'POST' | 'PUT' | 'DELETE'`.
+  - Защищённый `handleResponse<T>(response: Response): Promise<T>` возвращает
+    JSON успешного ответа или отклоняет promise с ошибкой ответа.
+- `LarekApi` — адаптер API проекта.
+  - `constructor(api: IApi)`; защищённое поле `api: IApi`.
+  - `getProducts(): Promise<IProductResponse>` загружает `/product/`.
+  - `createOrder(order: IOrder): Promise<IOrderResponse>` отправляет заказ
+    на `/order/`.
+- `IEvents` — интерфейс брокера:
+  - `on<T extends object>(event: string | RegExp, callback: (data: T) => void): void`;
+  - `emit<T extends object>(event: string, data?: T): void`;
+  - `trigger<T extends object>(event: string, context?: Partial<T>): (data: T) => void`.
+- `EventEmitter implements IEvents` — брокер событий.
+  - `constructor()`; поле `_events: Map<EventName, Set<Subscriber>>`, где
+    `EventName = string | RegExp`, `Subscriber = Function`.
+  - `on<T extends object>(eventName: EventName, callback: (event: T) => void): void`
+    подписывает обработчик; `emit<T extends object>(eventName: string, data?: T): void`
+    отправляет событие.
+  - `off(eventName: EventName, callback: Function): void` снимает обработчик;
+    `offAll(): void` удаляет все подписки.
+  - `onAll(callback: (event: { eventName: string; data: unknown }) => void): void`
+    подписывает на все события.
+  - `trigger<T extends object>(eventName: string, context?: Partial<T>): (event?: object) => void`
+    возвращает функцию, которая отправляет событие с объединёнными данными и
+    контекстом.
