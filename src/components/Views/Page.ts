@@ -1,23 +1,24 @@
 import { Component } from '../base/Component';
-import { AppEvents, EventEmitter } from '../base/Events';
+import { IEvents } from '../base/Events';
+import { AppEvents } from '../../utils/constants';
+import { ensureElement } from '../../utils/utils';
 
 type PageData = { count: number };
 
 export class Page extends Component<PageData> {
-    protected counter: HTMLElement;
-    protected basketButton: HTMLButtonElement;
+    protected counterElement: HTMLElement;
+    protected basketButtonElement: HTMLButtonElement;
 
-    constructor(container: HTMLElement, protected events: EventEmitter) {
+    constructor(container: HTMLElement, protected events: IEvents) {
         super(container);
-        this.counter = container.querySelector('.header__basket-counter') as HTMLElement;
-        this.basketButton = container.querySelector('.header__basket') as HTMLButtonElement;
-        this.basketButton.addEventListener('click', () => {
+        this.counterElement = ensureElement('.header__basket-counter', container);
+        this.basketButtonElement = ensureElement<HTMLButtonElement>('.header__basket', container);
+        this.basketButtonElement.addEventListener('click', () => {
             this.events.emit(AppEvents.openBasket, {});
         });
     }
 
-    render(data: PageData): HTMLElement {
-        this.counter.textContent = String(data.count);
-        return super.render(data);
+    setCount(count: number): void {
+        this.counterElement.textContent = String(count);
     }
 }

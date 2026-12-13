@@ -1,19 +1,22 @@
 import './scss/styles.scss';
 import { Api } from './components/base/Api';
-import { AppEvents, EventEmitter } from './components/base/Events';
+import { EventEmitter } from './components/base/Events';
 import { Basket } from './components/Models/Basket';
 import { Buyer } from './components/Models/Buyer';
 import { Catalog } from './components/Models/Catalog';
 import { LarekApi } from './components/LarekApi';
-import { BasketView } from './components/Views/Basket';
-import { CatalogCard, createPreviewCard } from './components/Views/Card';
-import { ContactsFormView, createContactsForm, createOrderForm, OrderFormView } from './components/Views/Forms';
+import { BasketCard } from './components/Views/BasketCard';
+import { BasketView } from './components/Views/BasketView';
+import { CatalogCard } from './components/Views/CatalogCard';
+import { createPreviewCard } from './components/Views/PreviewCard';
+import { ContactsFormView, createContactsForm } from './components/Views/ContactsFormView';
+import { createOrderForm, OrderFormView } from './components/Views/OrderFormView';
 import { Gallery } from './components/Views/Gallery';
 import { Modal } from './components/Views/Modal';
 import { Page } from './components/Views/Page';
-import { createSuccess, Success } from './components/Views/Success';
+import { createSuccess } from './components/Views/Success';
 import { BuyerValidationErrors, IBuyer, IProduct, IProductResponse } from './types';
-import { API_URL } from './utils/constants';
+import { API_URL, AppEvents, categoryMap, CDN_URL } from './utils/constants';
 import { cloneTemplate, ensureElement } from './utils/utils';
 
 const events = new EventEmitter();
@@ -29,36 +32,67 @@ const basketView = new BasketView(cloneTemplate<HTMLElement>('#basket'), events)
 const orderForm: OrderFormView = createOrderForm(events);
 const contactsForm: ContactsFormView = createContactsForm(events);
 const previewCard = createPreviewCard(events);
-const success: Success = createSuccess(events);
-const catalogCards = new Map<string, CatalogCard>();
-let activeModal: 'basket' | 'preview' | 'order' | 'contacts' | 'success' | null = null;
+const success = createSuccess(events);
 
-function renderOrderForm(): void {
-    orderForm.render({
-        payment: buyer.getData().payment,
-        address: buyer.getData().address,
-        errors: buyer.validateOrder(),
-    });
+function getPriceText(price: number | null): string {
+    return price === null ? 'Недоступно' : `${price} синапсов`;
 }
 
-function renderContactsForm(errors: BuyerValidationErrors | string = buyer.validateContacts()): void {
+function setProductCardData(
+    card: CatalogCard | ReturnType<typeof createPreviewCard>,
+    item: IProduct
+): void {
+    card.setTitle(item.title);
+    card.setPrice(getPriceText(item.price));
+    card.setCategory(
+        item.category,
+        categoryMap[item.category as keyof typeof categoryMap] ?? 'card__category_other'
+    );
+    card.setImageSource(`${CDN_URL}${item.image}`, item.title);
+}
+
+function selectValidationErrors(
+    errors: BuyerValidationErrors,
+    fields: (keyof IBuyer)[]
+): BuyerValidationErrors {
+    const selected: BuyerValidationErrors = {};
+    fields.forEach((field) => {
+        const message = errors[field];
+        if (message) selected[field] = message;
+    });
+    return selected;
+}
+
+function renderOrderForm(errors: BuyerValidationErrors): void {
     const data = buyer.getData();
-    contactsForm.render({ email: data.email, phone: data.phone, errors });
+    const formErrors = selectValidationErrors(errors, ['payment', 'address']);
+    orderForm.setAddress(data.address);
+    orderForm.setPayment(data.payment);
+    orderForm.setErrors(Object.values(formErrors).join('; '));
+    orderForm.setValid(Object.keys(formErrors).length === 0);
+}
+
+function renderContactsForm(errors: BuyerValidationErrors, requestError?: string): void {
+    const data = buyer.getData();
+    const formErrors = selectValidationErrors(errors, ['email', 'phone']);
+    contactsForm.setEmail(data.email);
+    contactsForm.setPhone(data.phone);
+    contactsForm.setErrors(
+        [requestError, Object.values(formErrors).join('; ')].filter(Boolean).join('; ')
+    );
+    contactsForm.setValid(Object.keys(formErrors).length === 0);
 }
 
 function openBasket(): void {
-    activeModal = 'basket';
     modal.open(basketView.render());
 }
 
 function openOrder(): void {
     if (basket.getCount() === 0) return;
-    activeModal = 'order';
     modal.open(orderForm.render());
 }
 
 function openContacts(): void {
-    activeModal = 'contacts';
     modal.open(contactsForm.render());
 }
 
@@ -66,65 +100,67 @@ async function submitOrder(): Promise<void> {
     const buyerData = buyer.getData();
 
     try {
-        if (!buyerData.payment) {
-            throw new Error('Нельзя оформить заказ без способа оплаты');
-        }
         const response = await larekApi.createOrder({
             ...buyerData,
-            payment: buyerData.payment,
             total: basket.getTotal(),
             items: basket.getItems().map((item) => item.id),
         });
         basket.clear();
         buyer.clear();
-        activeModal = 'success';
-        modal.open(success.render({ total: response.total }));
+        success.setTotal(response.total);
+        modal.open(success.render());
     } catch (error) {
         console.error('Не удалось оформить заказ:', error);
-        renderContactsForm('Не удалось оформить заказ');
+        renderContactsForm(buyer.validate(), 'Не удалось оформить заказ');
     }
 }
 
-events.on<{ items: IProduct[] }>(AppEvents.catalogChanged, ({ items }) => {
-    const ids = new Set(items.map(({ id }) => id));
-    catalogCards.forEach((_, id) => {
-        if (!ids.has(id)) catalogCards.delete(id);
-    });
+events.on<object>(AppEvents.catalogChanged, () => {
+    const items = catalog.getItems();
     const cards = items.map((item) => {
-        let card = catalogCards.get(item.id);
-        if (!card) {
-            card = new CatalogCard(
-                cloneTemplate<HTMLButtonElement>('#card-catalog'),
-                events
-            );
-            catalogCards.set(item.id, card);
-        }
-        return card.render({ item });
+        const card = new CatalogCard(
+            cloneTemplate<HTMLButtonElement>('#card-catalog'),
+            () => events.emit(AppEvents.previewProduct, { item })
+        );
+        setProductCardData(card, item);
+        return card.render();
     });
-    gallery.render({ cards });
+    gallery.setCards(cards);
 });
 
-events.on<{ item: IProduct | null }>(AppEvents.catalogSelected, () => {
+events.on<object>(AppEvents.catalogSelected, () => {
     const selected = catalog.getSelected();
     if (!selected) return;
-    activeModal = 'preview';
-    modal.open(previewCard.render({
-        item: selected,
-        inBasket: basket.contains(selected.id),
-    }));
+    setProductCardData(previewCard, selected);
+    previewCard.setDescription(selected.description);
+    previewCard.setActionButtonText(
+        selected.price === null
+            ? 'Недоступно'
+            : basket.contains(selected.id) ? 'Удалить из корзины' : 'В корзину'
+    );
+    previewCard.setActionButtonDisabled(selected.price === null);
+    modal.open(previewCard.render());
 });
 
-events.on<{ count: number; items: IProduct[]; total: number }>(
-    AppEvents.basketChanged,
-    ({ count, items, total }) => {
-        page.render({ count });
-        basketView.render({ items, total });
-        if (activeModal === 'preview') {
-            const selected = catalog.getSelected();
-            if (selected) previewCard.render({ item: selected, inBasket: basket.contains(selected.id) });
-        }
-    }
-);
+events.on<object>(AppEvents.basketChanged, () => {
+    const items = basket.getItems();
+    const count = basket.getCount();
+    const rows = items.map((item, index) => {
+        const card = new BasketCard(
+            cloneTemplate<HTMLLIElement>('#card-basket'),
+            () => events.emit(AppEvents.removeBasketItem, { item })
+        );
+        card.setTitle(item.title);
+        card.setPrice(getPriceText(item.price));
+        card.setIndex(index);
+        return card.render();
+    });
+
+    page.setCount(count);
+    basketView.setItems(rows);
+    basketView.setTotal(basket.getTotal());
+    basketView.setOrderButtonDisabled(count === 0);
+});
 
 events.on<Partial<IBuyer>>(AppEvents.buyerFieldChanged, (data) => {
     if ('payment' in data) buyer.setPayment(data.payment ?? null);
@@ -133,23 +169,22 @@ events.on<Partial<IBuyer>>(AppEvents.buyerFieldChanged, (data) => {
     if (data.phone !== undefined) buyer.setPhone(data.phone);
 });
 
-events.on<{ data: IBuyer; changed: (keyof IBuyer)[] }>(
-    AppEvents.buyerChanged,
-    ({ changed }) => {
-        if (changed.some((key) => key === 'payment' || key === 'address')) renderOrderForm();
-        if (changed.some((key) => key === 'email' || key === 'phone')) renderContactsForm();
-    }
-);
+events.on<object>(AppEvents.buyerChanged, () => {
+    const errors = buyer.validate();
+    renderOrderForm(errors);
+    renderContactsForm(errors);
+});
 
 events.on<{ item: IProduct }>(AppEvents.previewProduct, ({ item }) => {
     catalog.setSelected(item);
 });
 
-events.on<{ item: IProduct }>(AppEvents.toggleBasketItem, ({ item }) => {
+events.on<object>(AppEvents.toggleBasketItem, () => {
+    const item = catalog.getSelected();
+    if (!item || item.price === null) return;
     if (basket.contains(item.id)) basket.removeItem(item);
-    else if (item.price !== null) basket.addItem(item);
+    else basket.addItem(item);
     modal.close();
-    activeModal = null;
 });
 
 events.on<{ item: IProduct }>(AppEvents.removeBasketItem, ({ item }) => {
@@ -164,7 +199,6 @@ events.on<object>(AppEvents.submitOrder, () => {
 });
 events.on<object>(AppEvents.closeModal, () => {
     modal.close();
-    activeModal = null;
 });
 
 basket.clear();

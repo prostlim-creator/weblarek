@@ -20,3 +20,19 @@ export const settings = {
 
 };
 
+export const AppEvents = {
+  catalogChanged: 'catalog:changed',
+  catalogSelected: 'catalog:selected',
+  basketChanged: 'basket:changed',
+  buyerChanged: 'buyer:changed',
+  buyerFieldChanged: 'view:buyer-field-changed',
+  openBasket: 'view:open-basket',
+  previewProduct: 'view:preview-product',
+  toggleBasketItem: 'view:toggle-basket-item',
+  removeBasketItem: 'view:remove-basket-item',
+  openOrder: 'view:open-order',
+  openContacts: 'view:open-contacts',
+  submitOrder: 'view:submit-order',
+  closeModal: 'view:close-modal',
+} as const;
+

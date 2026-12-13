@@ -1,10 +1,11 @@
 import { IProduct } from '../../types';
-import { AppEvents, EventEmitter } from '../base/Events';
+import { IEvents } from '../base/Events';
+import { AppEvents } from '../../utils/constants';
 
 export class Basket {
     protected items: IProduct[] = [];
 
-    constructor(protected events: EventEmitter) {}
+    constructor(protected events: IEvents) {}
 
     getItems(): IProduct[] {
         return [...this.items];
@@ -43,10 +44,6 @@ export class Basket {
     }
 
     protected emitChanged(): void {
-        this.events.emit(AppEvents.basketChanged, {
-            items: this.getItems(),
-            total: this.getTotal(),
-            count: this.getCount(),
-        });
+        this.events.emit(AppEvents.basketChanged);
     }
 }

@@ -1,15 +1,19 @@
 import { Component } from '../base/Component';
-import { AppEvents, EventEmitter } from '../base/Events';
+import { IEvents } from '../base/Events';
+import { AppEvents } from '../../utils/constants';
+import { ensureElement } from '../../utils/utils';
 
-export class Modal extends Component<object> {
-    protected closeButton: HTMLButtonElement;
-    protected contentContainer: HTMLElement;
+type ModalData = { content: HTMLElement };
 
-    constructor(container: HTMLElement, protected events: EventEmitter) {
+export class Modal extends Component<ModalData> {
+    protected closeButtonElement: HTMLButtonElement;
+    protected contentContainerElement: HTMLElement;
+
+    constructor(container: HTMLElement, protected events: IEvents) {
         super(container);
-        this.closeButton = container.querySelector('.modal__close') as HTMLButtonElement;
-        this.contentContainer = container.querySelector('.modal__content') as HTMLElement;
-        this.closeButton.addEventListener('click', () => {
+        this.closeButtonElement = ensureElement<HTMLButtonElement>('.modal__close', container);
+        this.contentContainerElement = ensureElement('.modal__content', container);
+        this.closeButtonElement.addEventListener('click', () => {
             this.events.emit(AppEvents.closeModal, {});
         });
         container.addEventListener('click', (event) => {
@@ -22,15 +26,19 @@ export class Modal extends Component<object> {
         });
     }
 
+    setContent(content: HTMLElement): void {
+        this.contentContainerElement.replaceChildren(content);
+    }
+
     open(content: HTMLElement): void {
-        this.contentContainer.replaceChildren(content);
+        this.setContent(content);
         this.container.classList.add('modal_active');
         document.body.style.overflow = 'hidden';
     }
 
     close(): void {
         this.container.classList.remove('modal_active');
-        this.contentContainer.replaceChildren();
+        this.contentContainerElement.replaceChildren();
         document.body.style.overflow = '';
     }
 }

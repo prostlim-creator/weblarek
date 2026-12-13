@@ -1,35 +1,16 @@
 // Хорошая практика даже простые типы выносить в алиасы
 // Зато когда захотите поменять это достаточно сделать в одном месте
 type EventName = string | RegExp;
-type Subscriber = (data: any) => void;
+type Subscriber = Function;
 type EmitterEvent = {
-    eventName: string;
-    data: unknown;
+    eventName: string,
+    data: unknown
 };
-
-export const AppEvents = {
-    catalogChanged: 'catalog:changed',
-    catalogSelected: 'catalog:selected',
-    basketChanged: 'basket:changed',
-    buyerChanged: 'buyer:changed',
-    buyerFieldChanged: 'view:buyer-field-changed',
-    openBasket: 'view:open-basket',
-    previewProduct: 'view:preview-product',
-    toggleBasketItem: 'view:toggle-basket-item',
-    removeBasketItem: 'view:remove-basket-item',
-    openOrder: 'view:open-order',
-    openContacts: 'view:open-contacts',
-    submitOrder: 'view:submit-order',
-    closeModal: 'view:close-modal',
-} as const;
 
 export interface IEvents {
     on<T extends object>(event: EventName, callback: (data: T) => void): void;
-    off(event: EventName, callback: Subscriber): void;
     emit<T extends object>(event: string, data?: T): void;
     trigger<T extends object>(event: string, context?: Partial<T>): (data: T) => void;
-    onAll(callback: (event: EmitterEvent) => void): void;
-    offAll(): void;
 }
 
 /**
@@ -75,7 +56,7 @@ export class EventEmitter implements IEvents {
                 eventName,
                 data
             }));
-            if ((name instanceof RegExp && name.test(eventName)) || name === eventName) {
+            if (name instanceof RegExp && name.test(eventName) || name === eventName) {
                 subscribers.forEach(callback => callback(data));
             }
         });
@@ -92,7 +73,7 @@ export class EventEmitter implements IEvents {
      * Сбросить все обработчики
      */
     offAll() {
-        this._events.clear();
+        this._events = new Map<string, Set<Subscriber>>();
     }
 
     /**

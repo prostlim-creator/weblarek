@@ -1,15 +1,16 @@
 import { IProduct } from '../../types';
-import { AppEvents, EventEmitter } from '../base/Events';
+import { IEvents } from '../base/Events';
+import { AppEvents } from '../../utils/constants';
 
 export class Catalog {
     protected items: IProduct[] = [];
     protected selected: IProduct | null = null;
 
-    constructor(protected events: EventEmitter) {}
+    constructor(protected events: IEvents) {}
 
     setItems(items: IProduct[]): void {
         this.items = [...items];
-        this.events.emit(AppEvents.catalogChanged, { items: this.getItems() });
+        this.events.emit(AppEvents.catalogChanged);
     }
 
     getItems(): IProduct[] {
@@ -22,7 +23,7 @@ export class Catalog {
 
     setSelected(item: IProduct | null): void {
         this.selected = item;
-        this.events.emit(AppEvents.catalogSelected, { item });
+        this.events.emit(AppEvents.catalogSelected);
     }
 
     getSelected(): IProduct | null {

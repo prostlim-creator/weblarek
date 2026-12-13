@@ -1,28 +1,29 @@
 import { cloneTemplate } from '../../utils/utils';
-import { AppEvents, EventEmitter } from '../base/Events';
+import { IEvents } from '../base/Events';
 import { Component } from '../base/Component';
+import { AppEvents } from '../../utils/constants';
+import { ensureElement } from '../../utils/utils';
 
 type SuccessData = { total: number };
 
 export class Success extends Component<SuccessData> {
-    protected description: HTMLElement;
-    protected closeButton: HTMLButtonElement;
+    protected descriptionElement: HTMLElement;
+    protected closeButtonElement: HTMLButtonElement;
 
-    constructor(container: HTMLElement, protected events: EventEmitter) {
+    constructor(container: HTMLElement, protected events: IEvents) {
         super(container);
-        this.description = container.querySelector('.order-success__description') as HTMLElement;
-        this.closeButton = container.querySelector('.order-success__close') as HTMLButtonElement;
-        this.closeButton.addEventListener('click', () => {
+        this.descriptionElement = ensureElement('.order-success__description', container);
+        this.closeButtonElement = ensureElement<HTMLButtonElement>('.order-success__close', container);
+        this.closeButtonElement.addEventListener('click', () => {
             this.events.emit(AppEvents.closeModal, {});
         });
     }
 
-    render(data: SuccessData): HTMLElement {
-        this.description.textContent = `Списано ${data.total} синапсов`;
-        return super.render(data);
+    setTotal(total: number): void {
+        this.descriptionElement.textContent = `Списано ${total} синапсов`;
     }
 }
 
-export function createSuccess(events: EventEmitter): Success {
+export function createSuccess(events: IEvents): Success {
     return new Success(cloneTemplate<HTMLElement>('#success'), events);
 }
